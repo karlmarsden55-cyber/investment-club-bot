@@ -1,10 +1,15 @@
 {
   "name": "investment-club-bot",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "description": "Discord investment-club bot with movement-led stock research",
   "main": "index.js",
   "type": "commonjs",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "check": "node --check index.js && find src -name '*.js' -print0 | xargs -0 -n1 node --check"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "dependencies": {
     "discord.js": "^14.15.3"
