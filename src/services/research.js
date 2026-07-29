@@ -6,11 +6,24 @@ async function generateResearchReport(resolved, requestedTicker, news) {
   const movement = classifyMovement(resolved.performance);
   const rankedNews = await rankNews(resolved, movement, news);
   const evidence = rankedNews.length ? rankedNews : news.slice(0, 6);
+
   const newsText = evidence.length
-    ? evidence.map((item, index) => `${index + 1}. ${item.date || 'Date unavailable'} | ${item.source || 'Source unavailable'}\nHeadline: ${item.headline}\nSummary: ${stripText(item.summary, 450)}\nURL: ${item.url || 'Unavailable'}`).join('\n\n')
+    ? evidence
+        .map(
+          (item, index) =>
+            `${index + 1}. ${item.date || 'Date unavailable'} | ${
+              item.source || 'Source unavailable'
+            }
+Headline: ${item.headline}
+Summary: ${stripText(item.summary, 220)}
+URL: ${item.url || 'Unavailable'}`
+        )
+        .join('\n\n')
     : 'No usable recent news was returned by the connected sources.';
 
-  const prompt = `You are an evidence-led analyst writing for a UK investment club. Explain price movements without inventing causes. This is research support, not financial advice.
+  const prompt = `You are an evidence-led analyst writing a concise investment briefing for a UK investment club.
+
+The reader should be able to understand the situation in around 30 seconds.
 
 STOCK
 Requested ticker: ${requestedTicker}
@@ -33,61 +46,123 @@ MOST RELEVANT AVAILABLE NEWS
 ${newsText}
 
 RULES
-- Treat the supplied performance figures as authoritative. Never replace, recalculate or contradict them.
-- Lead with the price move and investigate why it happened.
+- Treat the supplied performance figures as authoritative.
+- Never replace, recalculate or contradict the supplied performance figures.
+- Explain why the stock has moved rather than simply describing the company.
 - Distinguish confirmed catalysts from plausible contributing factors.
-- Do not claim an article caused the move merely because it is recent.
-- If evidence is weak, say that no single catalyst adequately explains the move.
-- Ignore trivial partnerships, generic opinion pieces and unrelated sector commentary unless they genuinely help explain the move.
-- Do not give a buy, sell or hold instruction.
-- Keep the whole report under about 1,250 words.
+- Never claim an article caused the move merely because it is recent.
+- Never invent a catalyst or force a narrative.
+- If the evidence is weak, explicitly say that no single catalyst adequately explains the move.
+- Ignore trivial partnerships, generic opinion pieces and unrelated sector commentary unless they genuinely explain the move.
+- Do not provide an AI-generated Buy, Sell or Hold recommendation.
+- Every sentence must add new information.
+- Avoid repeating the same point in different words.
+- Prefer specific facts over generic investment language.
+- Keep the entire report below 500 words.
+- Use only the supplied analyst data for the analyst consensus section.
+- Never invent analyst figures.
+- If an analyst figure is unavailable, write "Not available".
+- Do not add any headings or sections beyond those specified below.
 
-Use this exact Discord-friendly structure:
+Use EXACTLY this Discord-friendly structure:
 
-🧠 **RESEARCH BRIEF: [COMPANY] ([SYMBOL])**
+📈 **[COMPANY] ([SYMBOL])**
 
-${movement.emoji} **${movement.label}**
-One sentence stating the 4-week move and the longer-term context.
+📊 **Snapshot**
+• 4-week performance: [4W]
+• 13-week performance: [13W]
+• 52-week performance: [52W]
 
-⚡ **What appears to be driving the move?**
-A clear explanation. Label the principal driver as Confirmed, Likely, Possible, or Unclear. Do not force a narrative.
+━━━━━━━━━━━━━━
 
-📰 **Key evidence**
-Three to five concise bullets linking developments to the price action. Include dates where useful.
+📰 **Why has it moved?**
 
-🧱 **Temporary setback or structural issue?**
-Give a balanced assessment and state what evidence supports it.
+Maximum three sentences.
+
+Lead with the strongest evidence.
+
+Explain whether the principal driver is confirmed, likely, possible or unclear.
+
+If there is no convincing explanation, explicitly state that no single catalyst adequately explains the move.
+
+━━━━━━━━━━━━━━
 
 🟢 **Bull case**
-Three concise bullets.
+
+Exactly three concise bullet points.
+
+━━━━━━━━━━━━━━
 
 🔴 **Bear case**
-Three concise bullets.
 
-🎯 **Investment club discussion**
-- If already owned: what should members monitor?
-- If considering it: what needs checking before forming a view?
-- What evidence would materially strengthen or weaken the thesis?
+Exactly three concise bullet points.
 
-🔎 **What the club should check next**
-Three practical, specific questions.
+━━━━━━━━━━━━━━
+
+⚠️ **The thesis changes if...**
+
+Maximum two concise bullet points describing developments that would materially strengthen or weaken the investment case.
+
+━━━━━━━━━━━━━━
+
+💬 **So what?**
+
+Maximum two sentences explaining why the developments matter to a long-term investor.
+
+━━━━━━━━━━━━━━
 
 🏁 **Bottom line**
-Two to four sentences.
 
-📡 **Explanation confidence: [High/Medium/Low]**
-One sentence explaining the confidence level.
+Exactly one sentence summarising the balance of the evidence.
 
-⚠️ **Data note**
-Briefly mention any unavailable or limited data.`;
+━━━━━━━━━━━━━━
 
-  const report = await createResponse(prompt, 1700);
-  if (!report) throw new Error('OpenAI returned an empty research report.');
+⭐ **Evidence quality**
+
+Choose exactly one:
+
+★★★★★
+★★★★☆
+★★★☆☆
+★★☆☆☆
+★☆☆☆☆
+
+Then give one concise sentence explaining the rating.
+
+Use these definitions:
+
+★★★★★ = The available evidence clearly explains the move.
+★★★★☆ = Strong evidence explains most of the move, with minor uncertainty.
+★★★☆☆ = The explanation is plausible but incomplete.
+★★☆☆☆ = Evidence linking developments to the move is weak.
+★☆☆☆☆ = Little credible evidence explains the move.
+
+━━━━━━━━━━━━━━
+
+📊 **Analyst consensus**
+
+Using only the supplied analyst data, show:
+
+• Buy: [number or Not available]
+• Hold: [number or Not available]
+• Sell: [number or Not available]
+• Average target price: [value or Not available]
+• Implied upside/downside: [percentage or Not available]
+
+Finish with exactly one sentence stating whether analyst sentiment appears broadly bullish, neutral, bearish or unavailable.`;
+
+  const report = await createResponse(prompt, 1000);
+
+  if (!report) {
+    throw new Error('OpenAI returned an empty research report.');
+  }
+
   return report;
 }
 
 async function rankNews(resolved, movement, news) {
   if (!news.length) return [];
+
   const compact = news.slice(0, 25).map((item, index) => ({
     id: index + 1,
     date: item.date,
@@ -96,17 +171,58 @@ async function rankNews(resolved, movement, news) {
     source: item.source
   }));
 
-  const prompt = `Rank news items by how useful they are for explaining ${resolved.name}'s ${movement.focus}. Its authoritative 4-week return is ${formatPercent(resolved.performance.week4)}. Return ONLY a JSON array containing up to 6 integer IDs, most relevant first. Select genuine catalysts such as earnings, guidance, regulation, litigation, financing, major contracts, management changes, analyst actions or sector shocks. Exclude generic commentary and weakly related stories. If none are genuinely relevant, return [].\n\n${JSON.stringify(compact)}`;
+  const prompt = `Rank the news items by how useful they are for explaining ${resolved.name}'s ${movement.focus}.
+
+Its authoritative 4-week return is ${formatPercent(
+    resolved.performance.week4
+  )}.
+
+Return ONLY a JSON array containing up to 6 integer IDs, ordered from most relevant to least relevant.
+
+Select genuine potential catalysts such as:
+- earnings
+- guidance
+- regulation
+- litigation
+- financing
+- major contracts
+- management changes
+- analyst actions
+- significant sector shocks
+
+Exclude:
+- generic commentary
+- opinion pieces
+- trivial partnerships
+- weakly related stories
+
+Do not select an item simply because it is recent.
+
+If none of the items genuinely help explain the move, return [].
+
+NEWS ITEMS
+${JSON.stringify(compact)}`;
 
   try {
     const text = await createResponse(prompt, 150);
     const match = text.match(/\[[\s\S]*?\]/);
+
     if (!match) return [];
+
     const ids = JSON.parse(match[0]);
+
     if (!Array.isArray(ids)) return [];
-    return ids.map(id => news[Number(id) - 1]).filter(Boolean).slice(0, 6);
+
+    return ids
+      .map((id) => news[Number(id) - 1])
+      .filter(Boolean)
+      .slice(0, 6);
   } catch (error) {
-    console.error('News ranking failed; using newest stories:', error.message);
+    console.error(
+      'News ranking failed; using newest stories:',
+      error.message
+    );
+
     return [];
   }
 }
