@@ -3,6 +3,7 @@ const { config, validateConfig } = require('./src/config/env');
 const { commands } = require('./src/commands/definitions');
 const { handleStockCommand } = require('./src/commands/stock');
 const { handleResearchCommand } = require('./src/commands/research');
+const { handleClubCommand } = require('./src/commands/nominations');
 
 validateConfig();
 
@@ -38,6 +39,10 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'research') {
       await handleResearchCommand(interaction);
+      return;
+    }
+    if (['whoami', 't212test', 'nominate', 'pending', 'nominations', 'cancelnomination'].includes(interaction.commandName)) {
+      await handleClubCommand(interaction);
     }
   } catch (error) {
     console.error(`${interaction.commandName} command failed:`, error);
