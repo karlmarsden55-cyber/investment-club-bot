@@ -1,6 +1,6 @@
 {
   "name": "investment-club-bot",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Discord investment-club bot with movement-led stock research",
   "main": "index.js",
   "type": "commonjs",

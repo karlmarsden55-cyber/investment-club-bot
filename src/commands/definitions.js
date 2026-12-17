@@ -19,6 +19,7 @@ const commands = [
     .addStringOption(o => o.setName('ticker').setDescription('Stock ticker, e.g. IES').setRequired(true).setMaxLength(20))
     .addStringOption(o => o.setName('exchange').setDescription('Exchange, e.g. LSE, NYSE, NASDAQ').setRequired(true).setMaxLength(20))
     .addNumberOption(o => o.setName('amount').setDescription('Total club purchase in GBP, default £10').setMinValue(0.01).setMaxValue(10000)),
+  new SlashCommandBuilder().setName('sync').setDescription('Admin: privately preview possible Trading 212 nomination matches'),
   new SlashCommandBuilder().setName('pending').setDescription('View nominations awaiting reconciliation'),
   new SlashCommandBuilder().setName('nominations').setDescription('View recent registered nominations'),
   new SlashCommandBuilder().setName('cancelnomination').setDescription('Admin: cancel a pending nomination')

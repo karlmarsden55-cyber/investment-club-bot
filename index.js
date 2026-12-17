@@ -41,7 +41,7 @@ client.on('interactionCreate', async interaction => {
       await handleResearchCommand(interaction);
       return;
     }
-    if (['whoami', 't212test', 'nominate', 'pending', 'nominations', 'cancelnomination'].includes(interaction.commandName)) {
+    if (['whoami', 't212test', 'nominate', 'pending', 'nominations', 'cancelnomination', 'sync'].includes(interaction.commandName)) {
       await handleClubCommand(interaction);
     }
   } catch (error) {

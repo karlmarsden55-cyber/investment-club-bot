@@ -1,6 +1,8 @@
 const { MessageFlags } = require('discord.js');
 const { memberFor, weekOf, readRegister, registerNomination, cancelNomination } = require('../services/nominations');
 const { testConnection } = require('../services/trading212');
+const { fetchOrderPreview, buildPreview, formatPreview } = require('../services/syncPreview');
+let syncBusy = false, lastSync = 0;
 const privateReply = (interaction, content) => interaction.reply({content, flags: MessageFlags.Ephemeral, allowedMentions: {parse: []}});
 const isAdmin = interaction => Boolean(process.env.STOCKLAB_MEMBER_KM) && interaction.user.id === process.env.STOCKLAB_MEMBER_KM;
 async function handleClubCommand(interaction) {
@@ -14,6 +16,22 @@ async function handleClubCommand(interaction) {
       const results = await testConnection();
       await interaction.editReply('**Trading 212 read-only connection test**\n' + results.map(r => `${r.name}: ${r.status}`).join('\n') + '\nNo transactions imported or account details displayed.');
     } catch { await interaction.editReply('Connection not configured. Check the Trading 212 Railway variables.'); }
+    return;
+  }
+  if (cmd === 'sync') {
+    if (!isAdmin(interaction)) return privateReply(interaction, 'Admin only.');
+    if (syncBusy || Date.now() - lastSync < 60000) return privateReply(interaction, 'A sync is running or was just requested. Try again in a minute.');
+    syncBusy = true; lastSync = Date.now();
+    try {
+      await interaction.deferReply({flags: MessageFlags.Ephemeral});
+      const result = await fetchOrderPreview();
+      const preview = buildPreview(result.items, readRegister());
+      await interaction.editReply({content:formatPreview(result,preview),allowedMentions:{parse:[]}});
+    } catch(e) {
+      // Never log private history, credentials or raw provider errors.
+      const status = /^Trading 212 HTTP \d{3}$/.test(e.message) ? e.message : 'Check API configuration, volume and connection.';
+      if(interaction.deferred) await interaction.editReply('Sync preview failed. ' + status).catch(()=>{});
+    } finally {syncBusy = false;}
     return;
   }
   if (cmd === 'nominate') {
@@ -32,7 +50,7 @@ async function handleClubCommand(interaction) {
   if (cmd === 'nominations' || cmd === 'pending') {
     try {
       const list = readRegister().filter(n => cmd !== 'pending' || n.status === 'pending').slice(-15).reverse();
-      return privateReply(interaction, list.length ? '**' + (cmd === 'pending' ? 'Pending nominations' : 'Recent nominations') + '**\n' + list.map(n => `${n.week} • ${n.member} • ${n.ticker} (${n.exchange}) • £${n.amount.toFixed(2)} • ${n.status}`).join('\n') + '\nLatest 15 entries. Reconciliation is not enabled yet.' : 'No nominations recorded yet.');
+      return privateReply(interaction, list.length ? '**' + (cmd === 'pending' ? 'Pending nominations' : 'Recent nominations') + '**\n' + list.map(n => `${n.week} • ${n.member} • ${n.ticker} (${n.exchange}) • £${n.amount.toFixed(2)} • ${n.status}`).join('\n') + '\nLatest 15 entries. Use /sync for a private preview (admin only). No automatic imports.' : 'No nominations recorded yet.');
     } catch { return privateReply(interaction, 'Nomination storage unavailable. Ask the admin to check the Railway volume.'); }
   }
 }
